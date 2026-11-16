@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Button } from "../../ui/Button";
@@ -8,9 +8,13 @@ import { LoginBackground } from "../../ui/LoginBackground";
 import logo from "../../assets/logo.png";
 
 export function LoginPage() {
-    const { login } = useAuth();
+    const { login, isAuthenticated, isLoading } = useAuth();
     const location = useLocation();
     const { darkMode, toggleDarkMode } = useTheme();
+
+    if (!isLoading && isAuthenticated) {
+        return <Navigate to={location.state?.from?.pathname || "/dashboard"} replace />;
+    }
 
     const showExpiredNotice = location.state?.sessionExpired === true;
 

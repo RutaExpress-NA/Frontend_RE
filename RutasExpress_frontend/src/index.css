@@ -513,9 +513,9 @@ body {
   min-height: 100vh;
   isolation: isolate;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  padding: clamp(25px, 5vh, 56px) 16px 16px;
   justify-content: center;
-  padding: 16px;
   background:
     radial-gradient(ellipse at 18% 18%, var(--login-glow-primary), transparent 42%),
     radial-gradient(ellipse at 84% 30%, var(--login-glow-accent), transparent 34%),
@@ -3351,4 +3351,179 @@ body {
   margin-bottom: 16px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* LoginBackground.css
+   Fondo animado para la pantalla de login. */
+.rex-scene {
+  --ground-h: clamp(150px, 24vh, 250px);
+  --rail-bottom: calc(var(--ground-h) * 0.78);
+  --moto-w: clamp(190px, 22vw, 330px);
+  --house-w: clamp(210px, 23vw, 360px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  contain: layout paint style;
+  pointer-events: none;
+  user-select: none;
+}
+
+.rex-scene__sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #5aa9f2 0%, #8cc6f7 45%, #cfe9fb 100%);
+}
+
+.rex-scene__layer {
+  position: absolute;
+  left: 0;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  will-change: transform;
+}
+
+.rex-scene__layer--clouds {
+  top: 5vh;
+  height: clamp(90px, 16vh, 170px);
+  background-position: left top;
+}
+
+.rex-scene__layer--far {
+  bottom: var(--rail-bottom);
+  height: clamp(260px, 56vh, 540px);
+}
+
+.rex-scene__layer--mid {
+  bottom: var(--rail-bottom);
+  height: clamp(220px, 44vh, 440px);
+}
+
+.rex-scene__layer--bushes {
+  bottom: var(--rail-bottom);
+  height: clamp(95px, 18vh, 180px);
+}
+
+.rex-scene__layer--ground {
+  bottom: 0;
+  height: var(--ground-h);
+}
+
+.rex-scene__house {
+  position: absolute;
+  left: 0;
+  bottom: var(--rail-bottom);
+  width: var(--house-w);
+  height: auto;
+  will-change: transform;
+}
+
+.rex-scene__moto {
+  position: absolute;
+  left: 0;
+  /* la sombra de la moto cae en el carril de abajo de la calle */
+  bottom: calc(var(--ground-h) * 0.3 - var(--moto-w) * 0.1405);
+  width: var(--moto-w);
+  will-change: transform;
+}
+
+.rex-scene__moto-flip {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1542 / 1327;
+}
+
+.rex-scene[data-dir="right"] .rex-scene__moto-flip {
+  transform: scaleX(-1);
+}
+
+.rex-scene [data-bike],
+.rex-scene [data-shadow] {
+  will-change: transform;
+}
+
+.rex-scene__moto-part {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rex-scene__noti {
+  position: absolute;
+  bottom: calc(var(--rail-bottom) + var(--house-w) * 0.853 + 14px);
+  width: clamp(120px, 12vw, 180px);
+  opacity: 0;
+  filter: drop-shadow(0 8px 14px rgba(40, 40, 90, 0.28));
+  transition:
+    transform 0.55s cubic-bezier(0.2, 1.35, 0.4, 1),
+    opacity 0.3s ease;
+}
+
+.rex-scene__noti img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rex-scene__noti--right img {
+  transform: scaleX(-1);
+}
+
+.rex-scene__noti--left {
+  left: 6vw;
+  transform: translateX(-220%) scale(0.6);
+  transform-origin: bottom left;
+}
+
+.rex-scene__noti--right {
+  right: 6vw;
+  transform: translateX(220%) scale(0.6);
+  transform-origin: bottom right;
+}
+
+.rex-scene__noti.is-visible {
+  opacity: 1;
+  transform: none;
+  animation: rex-scene-noti-float 2.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes rex-scene-noti-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+
+.rex-scene__night {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 4, 18, 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dark .rex-scene__night {
+  opacity: 1;
+}
+
+.dark .rex-scene__sky {
+  background: linear-gradient(180deg, #202644 0%, #475c7b 45%, #beb664 100%);
+}
+
+.dark .rex-scene__layer--clouds {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rex-scene__noti,
+  .rex-scene__noti.is-visible {
+    transition: none;
+    animation: none;
+  }
 }
