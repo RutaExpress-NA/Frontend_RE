@@ -1,7 +1,13 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect } from "react";
 
-export function DashboardGreeting({ userName, showPeriodTabs = false }) {
+const PERIODS = [
+  { key: "today", label: "Hoy" },
+  { key: "week", label: "Semana" },
+  { key: "month", label: "Mes" },
+];
+
+export function DashboardGreeting({ userName, showPeriodTabs = false, period = "today", onPeriodChange }) {
   const [greeting, setGreeting] = useState("");
   const [isTyping, setIsTyping] = useState(true);
   const fullGreeting = `¡Buenos días, ${userName}!`;
@@ -48,11 +54,13 @@ export function DashboardGreeting({ userName, showPeriodTabs = false }) {
       </div>
       {showPeriodTabs && (
         <div className="rex-dashboard__period-tabs" role="tablist">
-          <button className="rex-dashboard__period-tab rex-dashboard__period-tab--active">
-            Hoy
-          </button>
-            <button className="rex-dashboard__period-tab">Semana</button>
-          <button className="rex-dashboard__period-tab">Mes</button>
+          {PERIODS.map((p) => (
+            <button key={p.key} type="button" role="tab" aria-selected={period === p.key}
+              onClick={() => onPeriodChange?.(p.key)}
+              className={`rex-dashboard__period-tab ${period === p.key ? "rex-dashboard__period-tab--active" : ""}`}>
+              {p.label}
+            </button>
+          ))}
         </div>
       )}
     </header>

@@ -1,0 +1,91 @@
+/* Panel de filtros de Auditoría */
+
+.rex-audit-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+  padding: 18px;
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.rex-audit-filters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rex-audit-filters__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rex-audit-filters select,
+.rex-audit-filters input[type="date"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--txt);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rex-audit-filters select:focus,
+.rex-audit-filters input[type="date"]:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.dark .rex-audit-filters select,
+.dark .rex-audit-filters input[type="date"] {
+  color-scheme: dark;
+}
+
+.rex-audit-filters__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rex-audit-filters__actions .rex-button--outline {
+  border-color: var(--border);
+  background: var(--surface2);
+  color: var(--txt);
+}
+
+/* Contador junto al botón Filtrar y avisos de la página */
+
+.rex-audit-page__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.rex-audit-page__note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rex-audit-page__note--ok {
+  color: var(--tone-success-text);
+}

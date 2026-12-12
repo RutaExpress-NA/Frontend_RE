@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ClientDashboardView } from "./Clientdashboardview";
 import { DispatcherDashboardView } from "./Dispatcherdashboardview";
 import { AdminDashboardView } from "./Admindashboardview";
@@ -6,6 +7,7 @@ import { DashboardGreeting } from "./Dashboardgreeting";
 
 export function DashboardPage() {
     const { user } = useAuth();
+    const [period, setPeriod] = useState("today"); // today | week | month
 
     if (!user) return null;
 
@@ -32,9 +34,11 @@ export function DashboardPage() {
 
     return (
         <div className="rex-dashboard-wrapper">
-            <DashboardGreeting userName={user.name} showPeriodTabs={userRole === "Admin"} />
+            <DashboardGreeting userName={user.name}
+                showPeriodTabs={userRole === "Admin" || userRole === "Auditor"}
+                period={period} onPeriodChange={setPeriod}/>
             <div className="rex-dashboard">
-                <DashboardComponent />
+                <DashboardComponent period={period} />
             </div>
         </div>
     );

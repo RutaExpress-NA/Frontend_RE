@@ -4,8 +4,8 @@ import { relativeTime } from "../../utils/relativeTime";
 export function ActivityRow({ event }) {
     const tone = STATUS_TONE[event.toStatus] || "neutral";
     const texto = event.fromStatus
-                ? `${event.shipmentId}: ${STATUS_LABEL[event.fromStatus]} → ${STATUS_LABEL[event.toStatus]}`
-                : `${event.shipmentId}: envío creado`;
+                ? `${event.trackingCode ?? event.shipmentId}: ${STATUS_LABEL[event.fromStatus]} → ${STATUS_LABEL[event.toStatus]}`
+                : `${event.trackingCode ?? event.shipmentId}: envío creado`;
 
     return (
         <div className="rex-activity-row">

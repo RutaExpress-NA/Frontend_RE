@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { buildTimeline } from "./LoginScene";
+import { buildTimeline } from "./loginScene";
 
 import houseA from "../assets/login/house-a.svg";
 import houseB from "../assets/login/house-b.svg";

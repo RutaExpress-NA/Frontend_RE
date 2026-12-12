@@ -9,7 +9,7 @@ export function AuditEventCard({ event, isLast }) {
     const title = isCreation ? "Envío creado" : STATUS_LABEL[event.toStatus];
 
     const detail = isCreation
-        ? `Registrado por ${event.performedByRole}.`
+        ? (event.performedByRole ? `Registrado por ${event.performedByRole}.` : "Envío registrado en el sistema.")
         : `Cambio de estado: ${STATUS_LABEL[event.fromStatus]} → ${STATUS_LABEL[event.toStatus]}.`;
 
     return (

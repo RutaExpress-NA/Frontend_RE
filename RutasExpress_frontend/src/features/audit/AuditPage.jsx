@@ -1,55 +1,77 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Card } from "../../ui/Card";
 import { Button } from "../../ui/Button";
 import { StatusBadge } from "../../ui/StatusBadge";
 import { SearchInput } from "../../ui/SearchInput";
+import { AsyncNotice } from "../../ui/AsyncNotice";
 import { PackageIcon, FilterIcon, DownloadIcon, CheckIcon, ClockIcon } from "../../ui/Icons";
 import { AuditEventCard } from "./AuditEventCard";
+import { AuditFilterPanel } from "./AuditFilterPanel";
+import {
+    EMPTY_FILTERS,
+    EVENT_TYPE_LABEL,
+    applyAuditFilters,
+    countActiveFilters,
+    trackingCodesByActivity,
+} from "./auditFilterLogic";
 import { STATUS_LABEL } from "../shipments/shipmentStatus";
 import { formatDateTime } from "../../utils/formatDateTime";
 import { formatDateLabel, dayKey } from "../../utils/formatDateLabel";
+import { toCsv, downloadCsv } from "../../utils/exportCsv";
+import { useAsyncData } from "../../hooks/useAsyncData";
+import { getAuditTimeline } from "../../services/auditService";
+import { getUserName } from "../../services/usersService";
 
-// REMPLAZAR BACKEND
-import auditData from "../../mocks/audit.json";
-import shipmentsData from "../../mocks/shipments.json";
+const byTimeAsc = (a, b) => new Date(a.timestamp) - new Date(b.timestamp);
 
-//REDUCIR FUNCIONES A UNA UTILIDAD PARA OBTENER EL CÓDIGO DE SEGUIMIENTO (O GENERAL)
-function getTrackingCode(shipmentId) {
-    const shipment = shipmentsData.find((s) => s.id === shipmentId);
-    return shipment ? shipment.trackingCode : shipmentId;
-}
+const CSV_COLUMNS = [
+    { header: "Código de envío", value: (e) => e.trackingCode },
+    { header: "Evento", value: (e) => EVENT_TYPE_LABEL[e.eventType] ?? e.eventType },
+    { header: "Estado anterior", value: (e) => (e.fromStatus ? STATUS_LABEL[e.fromStatus] ?? e.fromStatus : "") },
+    { header: "Estado nuevo", value: (e) => STATUS_LABEL[e.toStatus] ?? e.toStatus },
+    { header: "Usuario", value: (e) => getUserName(e.performedByUserId) },
+    { header: "ID de usuario", value: (e) => e.performedByUserId },
+    { header: "Fecha y hora (local)", value: (e) => new Date(e.timestamp).toLocaleString("es-CL") },
+    { header: "Fecha y hora (UTC)", value: (e) => e.timestamp },
+];
 
 export function AuditPage() {
-    const uniqueShipmentIds = useMemo(
-        () => [...new Set(auditData.map((e) => e.shipmentId))],
-        []
-    );
+    const { data, loading, error, reload } = useAsyncData(() => getAuditTimeline({ limit: 1000 }), []);
+    const allEvents = useMemo(() => data ?? [], [data]);
 
     const [query, setQuery] = useState("");
-    const [selectedId, setSelectedId] = useState(uniqueShipmentIds[0] ?? null);
+    const [filters, setFilters] = useState(EMPTY_FILTERS);
+    const [showFilters, setShowFilters] = useState(false);
+    const [pickedId, setPickedId] = useState(null);
     const [verifiedShipmentIds, setVerifiedShipmentIds] = useState(() => new Set());
+    const [exportNote, setExportNote] = useState(null);
+    const noteTimer = useRef(null);
 
-    function toggleVerifyShipment() {
-        setVerifiedShipmentIds((prev) => {
-            const next = new Set(prev);
-            next.has(selectedId) ? next.delete(selectedId) : next.add(selectedId);
-            return next;
-        });
-    }
+    useEffect(() => () => clearTimeout(noteTimer.current), []);
 
+    const activeFilters = countActiveFilters(filters);
+    const filteredEvents = useMemo(() => applyAuditFilters(allEvents, filters), [allEvents, filters]);
+    const userIds = useMemo(
+        () => [...new Set(allEvents.map((e) => e.performedByUserId).filter(Boolean))],
+        [allEvents]
+    );
     const filteredIds = useMemo(() => {
         const q = query.trim().toLowerCase();
-        if (q === "") return uniqueShipmentIds;
-        return uniqueShipmentIds.filter((id) =>
-            getTrackingCode(id).toLowerCase().includes(q)
-        );
-    }, [query, uniqueShipmentIds]);
+        const codes = trackingCodesByActivity(filteredEvents);
+        return q === "" ? codes : codes.filter((code) => code.toLowerCase().includes(q));
+    }, [filteredEvents, query]);
 
-    const events = useMemo(() => {
-        return auditData
-            .filter((e) => e.shipmentId === selectedId)
-            .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-    }, [selectedId]);
+    const selectedId = filteredIds.includes(pickedId) ? pickedId : (filteredIds[0] ?? null);
+
+    const events = useMemo(
+        () => filteredEvents.filter((e) => e.trackingCode === selectedId).sort(byTimeAsc),
+        [filteredEvents, selectedId]
+    );
+
+    const shipmentHistory = useMemo(
+        () => allEvents.filter((e) => e.trackingCode === selectedId),
+        [allEvents, selectedId]
+    );
 
     const groupedByDay = useMemo(() => {
         const groups = [];
@@ -66,10 +88,34 @@ export function AuditPage() {
     }, [events]);
 
     const lastEvent = events[events.length - 1];
-    const isDelivered = events.some((e) => e.toStatus === "ENTREGADO");
-    const isCancelled = events.some((e) => e.toStatus === "CANCELADO");
+    const isDelivered = shipmentHistory.some((e) => e.toStatus === "ENTREGADO");
+    const isCancelled = shipmentHistory.some((e) => e.toStatus === "CANCELADO");
     const isFinal = isDelivered || isCancelled;
     const isVerified = verifiedShipmentIds.has(selectedId);
+
+    function toggleVerifyShipment() {
+        setVerifiedShipmentIds((prev) => {
+            const next = new Set(prev);
+            next.has(selectedId) ? next.delete(selectedId) : next.add(selectedId);
+            return next;
+        });
+    }
+
+    function flash(text) {
+        clearTimeout(noteTimer.current);
+        setExportNote(text);
+        noteTimer.current = setTimeout(() => setExportNote(null), 4000);
+    }
+
+    function handleExport() {
+        if (filteredEvents.length === 0) return;
+        const rows = [...filteredEvents].sort(
+            (a, b) => a.trackingCode.localeCompare(b.trackingCode) || byTimeAsc(a, b)
+        );
+        const day = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD en hora local
+        downloadCsv(`auditoria_${day}.csv`, toCsv(CSV_COLUMNS, rows));
+        flash(`${rows.length === 1 ? "Se exportó 1 evento" : `Se exportaron ${rows.length} eventos`} a auditoria_${day}.csv`);
+    }
 
     return (
         <div className="rex-audit-page">
@@ -81,14 +127,31 @@ export function AuditPage() {
                     </p>
                 </div>
                 <div className="rex-audit-page__actions">
-                    <Button variant="outline" size="sm" icon={<FilterIcon size={14} />}>
+                    <Button variant="outline" size="sm"
+                        icon={<FilterIcon size={14} />} aria-expanded={showFilters}
+                        onClick={() => setShowFilters((v) => !v)} >
                         Filtrar
+                        {activeFilters > 0 && <span className="rex-audit-page__badge">{activeFilters}</span>}
                     </Button>
-                    <Button variant="outline" size="sm" icon={<DownloadIcon size={14} />}>
+                    <Button variant="outline" size="sm"
+                        icon={<DownloadIcon size={14} />}
+                        disabled={loading || filteredEvents.length === 0}
+                        onClick={handleExport}>
                         Exportar auditoría
                     </Button>
                 </div>
             </header>
+
+            {showFilters && <AuditFilterPanel filters={filters} onChange={setFilters} userIds={userIds} />}
+
+            {activeFilters > 0 && (
+                <p className="rex-audit-page__note">
+                    Mostrando {filteredEvents.length} de {allEvents.length} eventos con los filtros aplicados.
+                </p>
+            )}
+            {exportNote && <p className="rex-audit-page__note rex-audit-page__note--ok" role="status">{exportNote}</p>}
+
+            <AsyncNotice loading={loading && !data} error={error} onRetry={reload}>
 
             <Card padding="lg">
                 <div className="rex-audit-selector__label">SELECCIONAR ENVÍO</div>
@@ -98,9 +161,9 @@ export function AuditPage() {
                         <p className="rex-audit-selector__empty">Sin resultados.</p>
                     )}
                     {filteredIds.map((id) => (
-                        <button key={id} type="button" onClick={() => setSelectedId(id)}
+                        <button key={id} type="button" onClick={() => setPickedId(id)}
                             className={`rex-audit-selector__pill ${selectedId === id ? "rex-audit-selector__pill--active" : ""}`}>
-                            {getTrackingCode(id)}
+                            {id}
                         </button>
                     ))}
                 </div>
@@ -114,7 +177,7 @@ export function AuditPage() {
                         </div>
                         <div className="rex-audit-summary__main">
                             <div className="rex-audit-summary__code">
-                                {getTrackingCode(selectedId)}
+                                {selectedId}
                             </div>
                             <div className="rex-audit-summary__count">
                                 {events.length} eventos registrados ·{" "}
@@ -130,7 +193,6 @@ export function AuditPage() {
                             </div>
                         )}
 
-                        {/* solo disponible en estado(s) final */}
                         {isFinal && (
                             <div className="rex-audit-summary__verify">
                                 {isVerified ? (
@@ -180,6 +242,7 @@ export function AuditPage() {
                     </div>
                 </>
             )}
+            </AsyncNotice>
         </div>
     );
 }
